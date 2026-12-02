@@ -1,0 +1,83 @@
+"""Transformação dos JSON em Panda DataFrames."""
+
+import json
+import logging
+from pathlib import Path
+
+import pandas as pd
+
+logger = logging.getLogger(__name__)
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+RAW_DIR = PROJECT_ROOT / "data" / "raw"
+
+# O que não estiver aqui (odds, referees, area, competition...) é descartado.
+MATCH_COLUMNS = {
+    "id": "match_id",
+    "season.id": "season_id",
+    "season.startDate": "season_start_date",
+    "utcDate": "utc_date",
+    "status": "status",
+    "matchday": "matchday",
+    "stage": "stage",
+    "homeTeam.id": "home_team_id",
+    "awayTeam.id": "away_team_id",
+    "score.winner": "winner",
+    "score.duration": "duration",
+    "score.fullTime.home": "home_goals",
+    "score.fullTime.away": "away_goals",
+    "score.halfTime.home": "home_goals_ht",
+    "score.halfTime.away": "away_goals_ht",
+    "lastUpdated": "last_updated",
+}
+
+NULLABLE_INT_COLUMNS = [
+    "matchday", "home_goals", "away_goals", "home_goals_ht", "away_goals_ht",
+]
+
+
+def latest_snapshot(directory: Path, name: str) -> Path:
+    files = sorted(directory.glob(f"{name}_*.json"))
+    if not files:
+        raise FileNotFoundError(f"Sem ficheiros {name}_*.json em {directory}")
+    return files[-1]  # o timestamp no nome ordena cronologicamente
+
+
+def load_json(path: Path) -> dict:
+    with path.open(encoding="utf-8") as file:
+        return json.load(file)
+
+
+def matches_to_dataframe(raw: dict) -> pd.DataFrame:
+    df = pd.json_normalize(raw["matches"])
+    df = df[list(MATCH_COLUMNS)].rename(columns=MATCH_COLUMNS)
+
+    df["utc_date"] = pd.to_datetime(df["utc_date"], utc=True)
+    df["last_updated"] = pd.to_datetime(df["last_updated"], utc=True)
+
+    start_date = pd.to_datetime(df.pop("season_start_date"))
+    df["season_year"] = start_date.dt.year
+
+    for column in NULLABLE_INT_COLUMNS:
+        df[column] = df[column].astype("Int64")
+
+    return df
+
+
+def load_all_matches(competition: str = "PL") -> pd.DataFrame:
+    frames = []
+    for season_dir in sorted((RAW_DIR / competition).iterdir()):
+        if not season_dir.is_dir():
+            continue
+        path = latest_snapshot(season_dir, "matches")
+        logger.info("A ler %s", path.relative_to(PROJECT_ROOT))
+        frames.append(matches_to_dataframe(load_json(path)))
+    return pd.concat(frames, ignore_index=True)
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    df = load_all_matches("PL")
+    print(df.shape)
+    print(df.dtypes)
+    print(df.head())
