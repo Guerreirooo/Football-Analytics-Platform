@@ -31,6 +31,19 @@ MATCH_COLUMNS = {
     "lastUpdated": "last_updated",
 }
 
+TEAM_COLUMNS = {
+    "id": "team_id",
+    "name": "name",
+    "shortName": "short_name",
+    "tla": "tla",
+    "crest": "crest_url",
+    "address": "address",
+    "website": "website",
+    "founded": "founded",
+    "clubColors": "club_colors",
+    "venue": "venue",
+}
+
 NULLABLE_INT_COLUMNS = [
     "matchday", "home_goals", "away_goals", "home_goals_ht", "away_goals_ht",
 ]
@@ -74,6 +87,32 @@ def load_all_matches(competition: str = "PL") -> pd.DataFrame:
         frames.append(matches_to_dataframe(load_json(path)))
     return pd.concat(frames, ignore_index=True)
 
+def teams_to_dataframe(raw: dict) -> pd.DataFrame:
+    df = pd.json_normalize(raw["teams"])
+    df = df[list(TEAM_COLUMNS)].rename(columns=TEAM_COLUMNS)
+    df["founded"] = df["founded"].astype("Int64")
+    return df
+
+
+def load_all_teams(competition: str = "PL") -> pd.DataFrame:
+    """Lê o snapshot mais recente de equipas de cada época, sem duplicados."""
+    frames = []
+    for season_dir in sorted((RAW_DIR / competition).iterdir()):
+        if not season_dir.is_dir():
+            continue
+        path = latest_snapshot(season_dir, "teams")
+        logger.info("A ler %s", path.relative_to(PROJECT_ROOT))
+        frame = teams_to_dataframe(load_json(path))
+        frame["season_year"] = int(season_dir.name)
+        frames.append(frame)
+
+    teams = pd.concat(frames, ignore_index=True)
+    return (
+        teams.sort_values("season_year")
+        .drop_duplicates("team_id", keep="last")
+        .drop(columns="season_year")
+        .reset_index(drop=True)
+    )
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
