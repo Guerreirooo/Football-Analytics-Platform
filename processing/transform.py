@@ -3,6 +3,7 @@
 import json
 import logging
 from pathlib import Path
+from datetime import date
 
 import pandas as pd
 
@@ -44,10 +45,25 @@ TEAM_COLUMNS = {
     "venue": "venue",
 }
 
+STANDING_COLUMNS = {
+    "type": "type",
+    "stage": "stage",
+    "team.id": "team_id",
+    "position": "position",
+    "playedGames": "played_games",
+    "won": "won",
+    "draw": "draw",
+    "lost": "lost",
+    "points": "points",
+    "goalsFor": "goals_for",
+    "goalsAgainst": "goals_against",
+    "goalDifference": "goal_difference",
+    "form": "form",
+}
+
 NULLABLE_INT_COLUMNS = [
     "matchday", "home_goals", "away_goals", "home_goals_ht", "away_goals_ht",
 ]
-
 
 def latest_snapshot(directory: Path, name: str) -> Path:
     files = sorted(directory.glob(f"{name}_*.json"))
@@ -55,11 +71,9 @@ def latest_snapshot(directory: Path, name: str) -> Path:
         raise FileNotFoundError(f"Sem ficheiros {name}_*.json em {directory}")
     return files[-1]  # o timestamp no nome ordena cronologicamente
 
-
 def load_json(path: Path) -> dict:
     with path.open(encoding="utf-8") as file:
         return json.load(file)
-
 
 def matches_to_dataframe(raw: dict) -> pd.DataFrame:
     df = pd.json_normalize(raw["matches"])
@@ -76,7 +90,6 @@ def matches_to_dataframe(raw: dict) -> pd.DataFrame:
 
     return df
 
-
 def load_all_matches(competition: str = "PL") -> pd.DataFrame:
     frames = []
     for season_dir in sorted((RAW_DIR / competition).iterdir()):
@@ -92,7 +105,6 @@ def teams_to_dataframe(raw: dict) -> pd.DataFrame:
     df = df[list(TEAM_COLUMNS)].rename(columns=TEAM_COLUMNS)
     df["founded"] = df["founded"].astype("Int64")
     return df
-
 
 def load_all_teams(competition: str = "PL") -> pd.DataFrame:
     """Lê o snapshot mais recente de equipas de cada época, sem duplicados."""
@@ -113,6 +125,50 @@ def load_all_teams(competition: str = "PL") -> pd.DataFrame:
         .drop(columns="season_year")
         .reset_index(drop=True)
     )
+
+def load_competition(competition: str = "PL") -> pd.DataFrame:
+    raw = load_json(latest_snapshot(RAW_DIR / competition, "competition"))
+    return pd.DataFrame([{
+        "competition_id": raw["id"],
+        "code": raw["code"],
+        "name": raw["name"],
+        "type": raw.get("type"),
+    }])
+
+def load_all_seasons(competition: str = "PL") -> pd.DataFrame:
+    competition_id = int(load_competition(competition).loc[0, "competition_id"])
+    rows = []
+    for season_dir in sorted((RAW_DIR / competition).iterdir()):
+        if not season_dir.is_dir():
+            continue
+        raw = load_json(latest_snapshot(season_dir, "matches"))
+        season = raw["matches"][0]["season"]
+        start = date.fromisoformat(season["startDate"])
+        rows.append({
+            "season_id": season["id"],
+            "competition_id": competition_id,
+            "start_year": start.year,
+            "start_date": start,
+            "end_date": date.fromisoformat(season["endDate"]),
+        })
+    return pd.DataFrame(rows)
+
+def standings_to_dataframe(raw: dict) -> pd.DataFrame:
+    df = pd.json_normalize(raw["standings"], record_path="table", meta=["stage", "type"])
+    df = df[list(STANDING_COLUMNS)].rename(columns=STANDING_COLUMNS)
+    df["form"] = df["form"].where(df["form"] != "", None)
+    df.insert(0, "season_id", raw["season"]["id"])
+    return df
+
+def load_all_standings(competition: str = "PL") -> pd.DataFrame:
+    frames = []
+    for season_dir in sorted((RAW_DIR / competition).iterdir()):
+        if not season_dir.is_dir():
+            continue
+        path = latest_snapshot(season_dir, "standings")
+        logger.info("A ler %s", path.relative_to(PROJECT_ROOT))
+        frames.append(standings_to_dataframe(load_json(path)))
+    return pd.concat(frames, ignore_index=True)
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
