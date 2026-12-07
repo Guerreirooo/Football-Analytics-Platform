@@ -16,6 +16,7 @@ JOIN ranked r ON r.season_id = a.season_id
              AND r.team_id = a.team_id
              AND r.scope = a.type
 JOIN seasons se ON se.season_id = a.season_id
+JOIN v_season_status ss ON ss.season_id = se.season_id AND ss.is_closed
 JOIN teams t ON t.team_id = a.team_id
 WHERE a.position <> r.calc_position
 ORDER BY se.start_year, a.type, a.position;

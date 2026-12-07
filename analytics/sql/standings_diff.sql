@@ -11,12 +11,13 @@ FULL OUTER JOIN v_team_season_stats c
       AND c.team_id = a.team_id
       AND c.scope = a.type
 JOIN seasons se ON se.season_id = COALESCE(a.season_id, c.season_id)
+JOIN v_season_status ss ON ss.season_id = se.season_id AND ss.is_closed
 JOIN teams t ON t.team_id = COALESCE(a.team_id, c.team_id)
-WHERE a.team_id IS NULL
+WHERE (a.team_id IS NULL
    OR c.team_id IS NULL
    OR (a.played_games, a.won, a.draw, a.lost, a.points,
        a.goals_for, a.goals_against, a.goal_difference)
       IS DISTINCT FROM
       (c.played, c.won, c.drawn, c.lost, c.points,
-       c.goals_for, c.goals_against, c.goal_difference)
+       c.goals_for, c.goals_against, c.goal_difference))
 ORDER BY se.start_year, scope, team;

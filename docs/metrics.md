@@ -26,3 +26,11 @@ Nada é guardado: as vistas calculam sempre sobre os dados atuais.
 ## Validação
 `python -m analytics.statistics compare` reconcilia a classificação calculada com a oficial da API (valores e posições) e a evolução com a classificação final.
 Diferenças podem indicar deduções de pontos ou empates com critérios de desempate diferentes: investigar antes de alterar o código.
+
+## Achados da reconciliação com a API
+- 2023 a 2025: classificação calculada igual à da API nos 3 âmbitos (TOTAL, HOME, AWAY) e nas posições.
+- A API não aplica deduções de pontos em épocas passadas (ex.: 2023/24 Everton 48 e Nottingham 36 pontos).
+  As tabelas deste projeto medem desempenho desportivo e não coincidem com a tabela oficial nesses casos.
+- A época em curso (2026) não é reconciliada: o endpoint de classificações pode estar à frente do
+  endpoint de jogos (observado: classificação com 14 jogos por equipa, jogos terminados até à jornada 13).
+  Só se comparam fontes que refletem o mesmo momento, ou seja, épocas fechadas.

@@ -13,12 +13,10 @@ from database.connection import get_engine
 logger = logging.getLogger(__name__)
 
 SQL_DIR = Path(__file__).resolve().parent / "sql"
-VIEW_FILES = ["v_team_matches.sql", "v_team_season_stats.sql"]  # a ordem importa
-
+VIEW_FILES = ["v_team_matches.sql", "v_team_season_stats.sql", "v_season_status.sql"]
 
 def read_sql_file(name: str) -> str:
     return (SQL_DIR / name).read_text(encoding="utf-8")
-
 
 def apply_views() -> None:
     with get_engine().begin() as connection:
@@ -26,12 +24,10 @@ def apply_views() -> None:
             connection.execute(text(read_sql_file(name)))
     logger.info("Vistas aplicadas")
 
-
 def run_query(sql_file: str, **params) -> pd.DataFrame:
     query = text(read_sql_file(sql_file))
     with get_engine().connect() as connection:
         return pd.read_sql_query(query, connection, params=params or None)
-
 
 def list_seasons(competition_code: str = "PL") -> list[int]:
     query = text(
@@ -42,7 +38,6 @@ def list_seasons(competition_code: str = "PL") -> list[int]:
     with get_engine().connect() as connection:
         return list(connection.execute(query, {"code": competition_code}).scalars())
 
-
 def season_table(season_year: int, competition_code: str = "PL") -> pd.DataFrame:
     "Classificação calculada a partir dos jogos terminados de uma época."
     table = run_query("season_table.sql", code=competition_code, year=season_year)
@@ -50,27 +45,21 @@ def season_table(season_year: int, competition_code: str = "PL") -> pd.DataFrame
     table.index.name = "pos"
     return table
 
-
 def home_away(season_year: int, competition_code: str = "PL") -> pd.DataFrame:
     return run_query("home_away.sql", code=competition_code, year=season_year)
-
 
 def home_advantage(competition_code: str = "PL") -> pd.DataFrame:
     return run_query("home_advantage.sql", code=competition_code)
 
-
 def rankings(season_year: int, competition_code: str = "PL") -> pd.DataFrame:
     return run_query("rankings.sql", code=competition_code, year=season_year)
-
 
 def evolution(season_year: int, competition_code: str = "PL") -> pd.DataFrame:
     return run_query("evolution.sql", code=competition_code, year=season_year)
 
-
 def compare_with_api() -> tuple[pd.DataFrame, pd.DataFrame]:
     "Devolve (diferenças nos valores, diferenças nas posições) face à API."
     return run_query("standings_diff.sql"), run_query("position_diff.sql")
-
 
 def check_evolution(season_year: int, competition_code: str = "PL") -> bool:
     "Os pontos na última jornada da evolução têm de igualar a classificação final."
@@ -79,19 +68,35 @@ def check_evolution(season_year: int, competition_code: str = "PL") -> bool:
     final = season_table(season_year, competition_code).set_index("team")["points"]
     return bool((last == final.reindex(last.index)).all()) and len(last) == len(final)
 
+def season_status(competition_code: str = "PL") -> pd.DataFrame:
+    query = text(
+        "SELECT s.start_year, ss.finished, ss.total, ss.is_closed "
+        "FROM v_season_status ss "
+        "JOIN seasons s USING (season_id) "
+        "JOIN competitions c USING (competition_id) "
+        "WHERE c.code = :code ORDER BY s.start_year"
+    )
+    with get_engine().connect() as connection:
+        return pd.read_sql_query(query, connection, params={"code": competition_code})
 
 def run_compare(competition_code: str) -> int:
+    status = season_status(competition_code)
     stats_diff, position_diff = compare_with_api()
     problems = 0
 
-    print("== Valores: classificação da API vs calculada ==")
+    print("== Estado das épocas ==")
+    for row in status.itertuples():
+        state = "fechada, reconciliada" if row.is_closed else "EM CURSO, ignorada na reconciliação"
+        print(f"{row.start_year}: {row.finished}/{row.total} jogos terminados ({state})")
+
+    print("\n== Valores: classificação da API vs calculada (épocas fechadas) ==")
     if stats_diff.empty:
         print("OK: sem diferenças")
     else:
         problems += len(stats_diff)
         print(stats_diff.to_string(index=False))
 
-    print("\n== Posições: API vs calculadas ==")
+    print("\n== Posições: API vs calculadas (épocas fechadas) ==")
     if position_diff.empty:
         print("OK: sem diferenças")
     else:
@@ -105,7 +110,6 @@ def run_compare(competition_code: str) -> int:
         problems += 0 if ok else 1
 
     return 1 if problems else 0
-
 
 def build_parser() -> argparse.ArgumentParser:
     competition_args = argparse.ArgumentParser(add_help=False)
@@ -125,7 +129,6 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("home-advantage", parents=[competition_args], help="vantagem de casa por época")
     sub.add_parser("compare", parents=[competition_args], help="reconciliação com a API")
     return parser
-
 
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -153,7 +156,6 @@ def main() -> int:
     elif args.command == "compare":
         return run_compare(args.competition)
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())
