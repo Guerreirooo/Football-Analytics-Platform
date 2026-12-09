@@ -1,17 +1,15 @@
 from datetime import date, datetime
 from typing import Generic, Literal, TypeVar
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 T = TypeVar("T")
-
 
 class Page(BaseModel, Generic[T]):
     total: int = Field(description="Total de itens que cumprem os filtros")
     limit: int
     offset: int
     items: list[T]
-
 
 class SeasonOut(BaseModel):
     start_year: int = Field(description="Ano de início (2024 = época 2024/25)")
@@ -21,13 +19,11 @@ class SeasonOut(BaseModel):
     matches_total: int
     is_closed: bool = Field(description="True quando todos os jogos estão terminados")
 
-
 class CompetitionOut(BaseModel):
     code: str
     name: str
     type: str | None
     seasons: list[SeasonOut]
-
 
 class TeamBrief(BaseModel):
     team_id: int
@@ -36,12 +32,10 @@ class TeamBrief(BaseModel):
     tla: str | None
     crest_url: str | None
 
-
 class TeamOut(TeamBrief):
     venue: str | None
     founded: int | None
     club_colors: str | None
-
 
 class MatchOut(BaseModel):
     match_id: int
@@ -58,7 +52,14 @@ class MatchOut(BaseModel):
     home_goals_ht: int | None
     away_goals_ht: int | None
     winner: str | None
-
+    model_config = ConfigDict(json_schema_extra={"example": {
+        "match_id": 497410, "matchday": 1, "utc_date": "2024-08-16T19:00:00Z",
+        "status": "FINISHED", "stage": "REGULAR_SEASON",
+        "home_team_id": 66, "home_team": "Man United",
+        "away_team_id": 63, "away_team": "Fulham",
+        "home_goals": 1, "away_goals": 0, "home_goals_ht": 0, "away_goals_ht": 0,
+        "winner": "HOME_TEAM",
+    }})
 
 class StandingRow(BaseModel):
     position: int
@@ -76,7 +77,6 @@ class StandingRow(BaseModel):
     goal_difference: int
     points: int
 
-
 class StandingsOut(BaseModel):
     competition: str
     season: int
@@ -84,7 +84,6 @@ class StandingsOut(BaseModel):
     is_season_closed: bool
     note: str
     table: list[StandingRow]
-
 
 class ScopeStats(BaseModel):
     played: int
@@ -97,7 +96,6 @@ class ScopeStats(BaseModel):
     points: int
     points_per_game: float
 
-
 class TeamStatisticsOut(BaseModel):
     team: TeamBrief
     competition: str
@@ -106,3 +104,19 @@ class TeamStatisticsOut(BaseModel):
     total: ScopeStats
     home: ScopeStats | None
     away: ScopeStats | None
+
+class ErrorBody(BaseModel):
+    code: str = Field(description="Código estável do tipo de erro (para os clientes)")
+    message: str = Field(description="Mensagem legível")
+    details: list[dict] | None = Field(default=None, description="Detalhe por campo (erros 422)")
+
+class ErrorResponse(BaseModel):
+    error: ErrorBody
+    model_config = ConfigDict(json_schema_extra={"example": {"error": {
+        "code": "not_found",
+        "message": "Época 2019 não disponível para PL. Disponíveis: 2026, 2025, 2024, 2023",
+    }}})
+
+NOT_FOUND = {404: {"model": ErrorResponse, "description": "Competição, época ou equipa não encontrada"}}
+INVALID_PARAMS = {422: {"model": ErrorResponse, "description": "Parâmetros inválidos"}}
+LOOKUP_ERRORS = {**NOT_FOUND, **INVALID_PARAMS}

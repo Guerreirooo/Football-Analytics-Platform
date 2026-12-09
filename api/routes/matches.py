@@ -2,11 +2,11 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from api import repository
 from api.dependencies import CurrentSeason, Db, Paging
-from api.schemas import MatchOut, Page
+from api.schemas import MatchOut, Page, LOOKUP_ERRORS
 
 router = APIRouter(prefix="/matches", tags=["matches"])
 
-@router.get("", response_model=Page[MatchOut])
+@router.get("", response_model=Page[MatchOut], summary="Listar jogos", responses=LOOKUP_ERRORS)
 def list_matches(
     db: Db,
     season: CurrentSeason,

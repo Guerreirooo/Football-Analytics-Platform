@@ -2,13 +2,13 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query
 from api import repository
 from api.dependencies import CurrentSeason, Db
-from api.schemas import StandingsOut
+from api.schemas import StandingsOut, LOOKUP_ERRORS
 
 router = APIRouter(prefix="/standings", tags=["standings"])
 
 NOTE = "Classificação calculada a partir dos jogos terminados, sem deduções de pontos."
 
-@router.get("", response_model=StandingsOut)
+@router.get("", response_model=StandingsOut, summary="Classificação", responses=LOOKUP_ERRORS)
 def read_standings(
     db: Db,
     season: CurrentSeason,
