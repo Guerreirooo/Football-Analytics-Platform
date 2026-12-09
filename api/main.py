@@ -8,6 +8,7 @@ from sqlalchemy import text
 from analytics.statistics import apply_views
 from api.dependencies import Db
 from api.routes import competitions, matches, standings, teams
+from api.errors import register_error_handlers
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -31,6 +32,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+register_error_handlers(app)
 app.include_router(competitions.router)
 app.include_router(teams.router)
 app.include_router(matches.router)

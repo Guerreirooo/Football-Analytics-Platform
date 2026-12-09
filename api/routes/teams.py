@@ -1,8 +1,9 @@
 from typing import Annotated
-from fastapi import APIRouter, HTTPException, Path, Query
+from fastapi import APIRouter, Path, Query
 from api import repository
 from api.dependencies import CurrentSeason, Db, Paging
 from api.schemas import Page, TeamOut, TeamStatisticsOut
+from api.errors import NotFoundError 
 
 router = APIRouter(prefix="/teams", tags=["teams"])
 
@@ -26,14 +27,13 @@ def _with_ppg(stats: dict | None) -> dict | None:
 def team_statistics(team_id: Annotated[int, Path(ge=1)], db: Db, season: CurrentSeason):
     team = repository.get_team(db, team_id)
     if team is None:
-        raise HTTPException(status_code=404, detail=f"Equipa {team_id} não encontrada")
+        raise NotFoundError(f"Equipa {team_id} não encontrada")
 
     scopes = repository.get_team_scope_stats(db, season.season_id, team_id)
     if "TOTAL" not in scopes:
-        raise HTTPException(
-            status_code=404,
-            detail=(f"A equipa {team['name']} não tem jogos terminados em "
-                    f"{season.competition_code} {season.start_year}"),
+        raise NotFoundError(
+            f"A equipa {team['name']} não tem jogos terminados em "
+            f"{season.competition_code} {season.start_year}"
         )
 
     table = repository.get_standings(db, season.season_id, "TOTAL")

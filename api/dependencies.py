@@ -2,11 +2,12 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Query
+from fastapi import Depends, Query
 from sqlalchemy.engine import Connection
 
 from api import repository
 from api.repository import SeasonRef
+from api.errors import NotFoundError 
 from database.connection import get_engine
 
 def get_db() -> Iterator[Connection]:
@@ -43,16 +44,13 @@ def get_season(
     code = competition.upper()
     seasons = repository.list_competition_seasons(db, code)
     if not seasons:
-        raise HTTPException(status_code=404, detail=f"Competição '{code}' não encontrada")
+        raise NotFoundError(f"Competição '{code}' não encontrada")
     if season is None:
         return seasons[0]
     for ref in seasons:
         if ref.start_year == season:
             return ref
     available = ", ".join(str(ref.start_year) for ref in seasons)
-    raise HTTPException(
-        status_code=404,
-        detail=f"Época {season} não disponível para {code}. Disponíveis: {available}",
-    )
+    raise NotFoundError(f"Época {season} não disponível para {code}. Disponíveis: {available}")
 
 CurrentSeason = Annotated[SeasonRef, Depends(get_season)]
