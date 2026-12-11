@@ -1,4 +1,4 @@
-"""Extração de dados da football-data.org para ficheiros JSON"""
+"Extração de dados da football-data.org para ficheiros JSON em data/raw/."
 
 import argparse
 import json
@@ -18,9 +18,7 @@ LOG_DIR = PROJECT_ROOT / "logs"
 DEFAULT_COMPETITION = "PL"
 DEFAULT_SEASONS = [2023, 2024, 2025, 2026]
 
-
 def save_raw(data: dict, directory: Path, name: str, timestamp: str) -> Path:
-    """Guarda um JSON em directory/{name}_{timestamp}.json e devolve o caminho."""
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{name}_{timestamp}.json"
     with path.open("w", encoding="utf-8") as file:
@@ -36,30 +34,39 @@ def fetch_and_save(
     failures: list[str],
     fetch,
     *args,
-) -> None:
-    """Faz um pedido e guarda o resultado. Em caso de erro, regista e continua."""
+) -> dict | None:
     try:
         data = fetch(*args)
     except FootballDataError as error:
         logger.error("Falhou %s: %s", label, error)
         failures.append(label)
-        return
+        return None
 
     path = save_raw(data, directory, name, timestamp)
     logger.info("Guardado %s -> %s", label, path.relative_to(PROJECT_ROOT))
+    return data
 
+def current_season_year(competition: dict) -> int:
+    return int(competition["currentSeason"]["startDate"][:4])
 
 def extract_competition(
-    client: FootballDataClient, code: str, seasons: list[int], timestamp: str
+    client: FootballDataClient, code: str, seasons: list[int] | None, timestamp: str
 ) -> list[str]:
-    """Extrai a competição e, para cada época, equipas, jogos e classificação."""
+    "seasons=None significa 'só a época em curso'"
     failures: list[str] = []
     competition_dir = RAW_DIR / code
 
-    fetch_and_save(
+    competition = fetch_and_save(
         f"{code} competition", competition_dir, "competition", timestamp,
         failures, client.get_competition, code,
     )
+
+    if seasons is None:
+        if competition is None:
+            logger.error("Sem a competição não se sabe qual é a época em curso")
+            return failures
+        seasons = [current_season_year(competition)]
+        logger.info("Época em curso: %d", seasons[0])
 
     for season in seasons:
         season_dir = competition_dir / str(season)
@@ -79,9 +86,7 @@ def extract_competition(
 
     return failures
 
-
 def setup_logging() -> None:
-    """Regista no ecrã e em logs/extract.log."""
     LOG_DIR.mkdir(exist_ok=True)
     logging.basicConfig(
         level=logging.INFO,
@@ -92,26 +97,29 @@ def setup_logging() -> None:
         ],
     )
 
-
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Extrai dados da football-data.org para data/raw/"
     )
     parser.add_argument("--competition", default=DEFAULT_COMPETITION,
                         help="código da competição (ex.: PL)")
-    parser.add_argument("--seasons", nargs="+", type=int, default=DEFAULT_SEASONS,
-                        help="anos de início das épocas (ex.: 2023 2024)")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--seasons", nargs="+", type=int, default=None,
+                       help="anos de início das épocas (ex.: 2023 2024)")
+    group.add_argument("--only-current", action="store_true",
+                       help="só a época em curso (4 pedidos em vez de 13)")
     return parser.parse_args()
-
 
 def main() -> int:
     setup_logging()
     args = parse_args()
+    seasons = None if args.only_current else (args.seasons or DEFAULT_SEASONS)
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
-    logger.info("Início: competição=%s épocas=%s", args.competition, args.seasons)
+    logger.info("Início: competição=%s épocas=%s",
+                args.competition, "em curso" if seasons is None else seasons)
     client = FootballDataClient()
-    failures = extract_competition(client, args.competition, args.seasons, timestamp)
+    failures = extract_competition(client, args.competition, seasons, timestamp)
 
     if failures:
         logger.error("Concluído com %d falha(s): %s", len(failures), failures)
@@ -119,7 +127,6 @@ def main() -> int:
 
     logger.info("Extração concluída sem erros")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

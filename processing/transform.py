@@ -2,6 +2,8 @@
 
 import json
 import logging
+import argparse
+import sys
 from pathlib import Path
 from datetime import date
 
@@ -11,8 +13,11 @@ logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = PROJECT_ROOT / "data" / "raw"
+PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
+VALIDATED_DIR = PROJECT_ROOT / "data" / "validated"
+QUARANTINE_DIR = PROJECT_ROOT / "data" / "quarantine"
 
-# O que não estiver aqui (odds, referees, area, competition...) é descartado.
+"O que não estiver aqui (odds, referees, area, competition...) é descartado."
 MATCH_COLUMNS = {
     "id": "match_id",
     "season.id": "season_id",
@@ -170,9 +175,32 @@ def load_all_standings(competition: str = "PL") -> pd.DataFrame:
         frames.append(standings_to_dataframe(load_json(path)))
     return pd.concat(frames, ignore_index=True)
 
+def transform_all(competition: str = "PL") -> dict[str, pd.DataFrame]:
+    "Lê o JSON original mais recente e devolve as 5 tabelas"
+    return {
+        "competitions": load_competition(competition),
+        "seasons": load_all_seasons(competition),
+        "teams": load_all_teams(competition),
+        "matches": load_all_matches(competition),
+        "standings": load_all_standings(competition),
+    }
+
+def main() -> int:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    parser = argparse.ArgumentParser(
+        description="Transforma o JSON original (data/raw/) em tabelas (data/processed/)"
+    )
+    parser.add_argument("--competition", default="PL", help="código da competição (ex.: PL)")
+    args = parser.parse_args()
+
+    output_dir = PROCESSED_DIR / args.competition
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    for name, table in transform_all(args.competition).items():
+        path = output_dir / f"{name}.parquet"
+        table.to_parquet(path, index=False)
+        logger.info("%-12s %5d linhas -> %s", name, len(table), path.relative_to(PROJECT_ROOT))
+    return 0
+
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    df = load_all_matches("PL")
-    print(df.shape)
-    print(df.dtypes)
-    print(df.head())
+    sys.exit(main())

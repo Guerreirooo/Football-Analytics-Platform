@@ -3,8 +3,11 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+import argparse
+import shutil
+import sys
 
-from processing.transform import load_all_matches, load_all_teams
+from processing.transform import PROCESSED_DIR, QUARANTINE_DIR, VALIDATED_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -13,19 +16,17 @@ REQUIRED_MATCH_COLUMNS = [
 ]
 REQUIRED_TEAM_COLUMNS = ["team_id", "name"]
 
-# Estados já observados nos dados reais. Outros não são rejeitados, só avisados.
 OBSERVED_STATUSES = {"FINISHED", "TIMED"}
 
+PASS_THROUGH = ["competitions", "seasons", "standings"]
 
 @dataclass
 class ValidationResult:
     valid: pd.DataFrame
-    rejected: pd.DataFrame  # inclui a coluna reject_reason
-
+    rejected: pd.DataFrame
 
 def _as_bool(mask: pd.Series) -> pd.Series:
     return mask.fillna(False).astype(bool)
-
 
 def _apply_rules(df: pd.DataFrame, rules: dict[str, pd.Series]) -> ValidationResult:
     failed = pd.DataFrame({name: _as_bool(mask) for name, mask in rules.items()})
@@ -52,7 +53,6 @@ def validate_teams(teams: pd.DataFrame) -> ValidationResult:
         "duplicate_team_id": teams["team_id"].duplicated(keep=False),
     }
     return _apply_rules(teams, rules)
-
 
 def validate_matches(matches: pd.DataFrame, team_ids: set[int]) -> ValidationResult:
     finished = matches["status"] == "FINISHED"
@@ -88,14 +88,55 @@ def validate_matches(matches: pd.DataFrame, team_ids: set[int]) -> ValidationRes
 
     return _apply_rules(matches, rules)
 
+def save_quarantine(name: str, rejected: pd.DataFrame) -> None:
+    path = QUARANTINE_DIR / f"{name}_rejected.csv"
+    if rejected.empty:
+        path.unlink(missing_ok=True)  # não deixar lixo de execuções anteriores
+        return
+    QUARANTINE_DIR.mkdir(parents=True, exist_ok=True)
+    rejected.to_csv(path, index=False)
+    logger.warning("%d registos de '%s' rejeitados -> %s", len(rejected), name, path)
+
+def main() -> int:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    parser = argparse.ArgumentParser(
+        description="Valida data/processed/ e escreve as tabelas aprovadas em data/validated/"
+    )
+    parser.add_argument("--competition", default="PL", help="código da competição (ex.: PL)")
+    parser.add_argument("--max-rejected", type=int, default=0,
+                        help="máximo de registos rejeitados tolerado (omissão: 0)")
+    args = parser.parse_args()
+
+    source = PROCESSED_DIR / args.competition
+    target = VALIDATED_DIR / args.competition
+
+    shutil.rmtree(target, ignore_errors=True)
+
+    teams = validate_teams(pd.read_parquet(source / "teams.parquet"))
+    matches = validate_matches(
+        pd.read_parquet(source / "matches.parquet"), set(teams.valid["team_id"])
+    )
+    save_quarantine("teams", teams.rejected)
+    save_quarantine("matches", matches.rejected)
+
+    rejected = len(teams.rejected) + len(matches.rejected)
+    logger.info("Equipas: %d válidas, %d rejeitadas", len(teams.valid), len(teams.rejected))
+    logger.info("Jogos:   %d válidos, %d rejeitados", len(matches.valid), len(matches.rejected))
+
+    if rejected > args.max_rejected:
+        logger.error(
+            "%d registos rejeitados (máximo tolerado: %d): nada foi escrito em %s",
+            rejected, args.max_rejected, target,
+        )
+        return 1
+
+    target.mkdir(parents=True)
+    teams.valid.to_parquet(target / "teams.parquet", index=False)
+    matches.valid.to_parquet(target / "matches.parquet", index=False)
+    for name in PASS_THROUGH:
+        shutil.copy2(source / f"{name}.parquet", target / f"{name}.parquet")
+    logger.info("Validação concluída -> %s", target)
+    return 0
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-
-    teams_result = validate_teams(load_all_teams("PL"))
-    matches_result = validate_matches(
-        load_all_matches("PL"), set(teams_result.valid["team_id"])
-    )
-
-    print(f"Equipas: {len(teams_result.valid)} válidas, {len(teams_result.rejected)} rejeitadas")
-    print(f"Jogos:   {len(matches_result.valid)} válidos, {len(matches_result.rejected)} rejeitados")
+    sys.exit(main())

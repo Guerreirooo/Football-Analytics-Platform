@@ -221,6 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Directorys
 logs/
 data/raw/
 data/quarantine/
+data/processed/
+data/validated/
