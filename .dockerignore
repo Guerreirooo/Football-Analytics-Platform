@@ -1,0 +1,16 @@
+.git
+.github
+.venv
+.env
+.env.*
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+data/
+logs/
+tests/
+docs/
+airflow/
+scripts/
+*.md
