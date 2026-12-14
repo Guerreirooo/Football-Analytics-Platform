@@ -41,3 +41,15 @@ def test_build_url_requires_the_credentials(monkeypatch):
         monkeypatch.delenv(name, raising=False)
     with pytest.raises(ValueError, match="POSTGRES_USER"):
         connection.build_url()
+
+def test_engine_has_a_connect_timeout(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(connection, "build_url", lambda: "postgresql+psycopg://u:p@localhost/d")
+    monkeypatch.setattr(connection, "create_engine",
+                        lambda url, **kwargs: captured.update(kwargs) or object())
+    connection.get_engine.cache_clear()
+    try:
+        connection.get_engine()
+    finally:
+        connection.get_engine.cache_clear()  # não deixar o objeto falso em cache
+    assert captured["connect_args"]["connect_timeout"] == connection.CONNECT_TIMEOUT_SECONDS

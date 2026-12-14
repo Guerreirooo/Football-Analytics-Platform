@@ -9,7 +9,7 @@ from sqlalchemy.engine import URL, Engine
 logger = logging.getLogger(__name__)
 
 REQUIRED_VARS = ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB")
-
+CONNECT_TIMEOUT_SECONDS = 5
 
 def build_url() -> URL:
     load_dotenv()
@@ -29,7 +29,11 @@ def build_url() -> URL:
 
 @lru_cache(maxsize=1)
 def get_engine() -> Engine:
-    return create_engine(build_url(), pool_pre_ping=True)
+    return create_engine(
+        build_url(),
+        pool_pre_ping=True,
+        connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},
+    )
 
 
 if __name__ == "__main__":
