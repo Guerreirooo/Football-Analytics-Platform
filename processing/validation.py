@@ -110,7 +110,8 @@ def main() -> int:
     source = PROCESSED_DIR / args.competition
     target = VALIDATED_DIR / args.competition
 
-    shutil.rmtree(target, ignore_errors=True)
+    if target.exists():
+        shutil.rmtree(target)
 
     teams = validate_teams(pd.read_parquet(source / "teams.parquet"))
     matches = validate_matches(

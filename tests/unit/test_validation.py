@@ -122,3 +122,13 @@ def test_max_rejected_tolerates_a_few_rows(workspace, monkeypatch):
     published = pd.read_parquet(workspace / "validated" / "PL" / "matches.parquet")
     assert len(published) == 5
     assert (workspace / "quarantine" / "matches_rejected.csv").exists()
+
+def test_if_the_old_output_cannot_be_removed_the_step_fails_loudly(workspace, monkeypatch):
+    assert run_step(monkeypatch) == 0
+
+    def deny(path, *args, **kwargs):
+        raise PermissionError("sem permissão")
+
+    monkeypatch.setattr(validation.shutil, "rmtree", deny)
+    with pytest.raises(PermissionError):
+        run_step(monkeypatch)

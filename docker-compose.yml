@@ -2,6 +2,20 @@
 #   docker compose up -d                     -> só o PostgreSQL dos dados
 #   docker compose --profile airflow up -d   -> PostgreSQL + Airflow
 
+x-app-common: &app-common
+  build:
+    context: .
+  image: football-app:local
+  environment: &app-env
+    POSTGRES_USER: ${POSTGRES_USER}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    POSTGRES_DB: ${POSTGRES_DB}
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+  depends_on:
+    postgres:
+      condition: service_healthy
+
 x-airflow-common: &airflow-common
   profiles: ["airflow"]
   build:
@@ -55,7 +69,26 @@ services:
       timeout: 5s
       retries: 10
     restart: unless-stopped
-
+  api:
+    <<: *app-common
+    container_name: football_api
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    restart: unless-stopped
+  pipeline:
+    <<: *app-common
+    profiles: ["tools"]
+    environment:
+      <<: *app-env
+      FOOTBALL_DATA_API_KEY: ${FOOTBALL_DATA_API_KEY}
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        python -m ingestion.extract ${PIPELINE_EXTRACT_ARGS:---seasons 2023 2024 2025 2026}
+        && python -m processing.transform
+        && python -m processing.validation
+        && python -m database.load
+        && python -m analytics.statistics compare
   airflow-db:
     image: postgres:16
     container_name: football_airflow_db
@@ -143,3 +176,4 @@ volumes:
   postgres_data:
   airflow-db-data:
   airflow-logs:
+  pipeline_data:
