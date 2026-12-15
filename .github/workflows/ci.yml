@@ -44,6 +44,11 @@ jobs:
         run: |
           cp .env.example .env
           docker compose --profile airflow --profile tools config --quiet
+      - name: Construir a imagem do dashboard
+        run: docker build -f dashboard/Dockerfile -t football-dashboard:ci .
+      - name: Verificar que o dashboard importa dentro da imagem
+        run: |
+          docker run --rm football-dashboard:ci python -c "from dashboard import api_client, data; import streamlit; print('imports ok')"
   
   integration-tests:
     name: Testes de integração (PostgreSQL)
@@ -84,3 +89,19 @@ jobs:
           python -m pytest
           --cov=ingestion --cov=processing --cov=database --cov=analytics --cov=api
           --cov-report=term-missing
+
+  dashboard-tests:
+    name: Testes do dashboard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: dashboard/requirements.txt
+      - name: Instalar dependências do dashboard
+        run: pip install -r dashboard/requirements.txt pytest==9.2.0
+      - name: Correr os testes do dashboard
+        run: python -m pytest tests/unit/test_dashboard_client.py tests/unit/test_dashboard_data.py tests/unit/test_dashboard_app.py

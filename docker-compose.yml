@@ -75,6 +75,21 @@ services:
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     restart: unless-stopped
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: dashboard/Dockerfile
+    image: football-dashboard:local
+    container_name: football_dashboard
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8501}:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
   pipeline:
     <<: *app-common
     profiles: ["tools"]
