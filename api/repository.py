@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
+from analytics.statistics import read_sql_file
 
 @dataclass(frozen=True)
 class SeasonRef:
@@ -157,3 +158,14 @@ def get_team_scope_stats(conn: Connection, season_id: int, team_id: int) -> dict
         {"season_id": season_id, "team_id": team_id},
     ).mappings().all()
     return {r["scope"]: dict(r) for r in rows}
+
+def get_evolution(conn: Connection, competition_code: str, season_year: int) -> list[dict]:
+    rows = conn.execute(
+        text(read_sql_file("evolution.sql")),
+        {"code": competition_code, "year": season_year},
+    ).mappings().all()
+    return [
+        {"matchday": r["matchday"], "team": r["team"], "points": r["points"],
+         "goal_difference": r["goal_difference"], "position": r["pos"]}
+        for r in rows
+    ]

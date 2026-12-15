@@ -10,6 +10,7 @@ Arranque local: `uvicorn api.main:app --reload`. Documentação interativa em `/
 | `GET /standings` | Classificação calculada. `scope` = `TOTAL`, `HOME` ou `AWAY` |
 | `GET /teams/{id}/statistics` | Estatísticas da equipa: total, casa, fora e posição |
 | `GET /health` | Estado da API e da base de dados |
+| `GET /standings/evolution` | Pontos acumulados e posição de cada equipa, jornada a jornada |
 
 Parâmetros comuns: `competition` (omissão `PL`) e `season` (ano de início, `2024` = 2024/25; omissão = a mais recente).
 

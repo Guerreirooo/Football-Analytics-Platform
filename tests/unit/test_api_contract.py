@@ -2,8 +2,8 @@ from fastapi.testclient import TestClient
 from api.main import app
 
 EXPECTED_PATHS = {"/competitions", "/teams", "/teams/{team_id}/statistics",
-                  "/matches", "/standings", "/health"}
-LOOKUP_PATHS = ["/teams", "/teams/{team_id}/statistics", "/matches", "/standings"]
+                  "/matches", "/standings", "/health", "/standings/evolution"}
+LOOKUP_PATHS = ["/teams", "/teams/{team_id}/statistics", "/matches", "/standings", "/standings/evolution"]
 
 def spec() -> dict:
     return TestClient(app).get("/openapi.json").json()

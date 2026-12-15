@@ -76,6 +76,7 @@ def test_team_statistics(client):
     ("/standings", {"competition": "XX"}, 404, "not_found"),
     ("/standings", {"season": 2019}, 404, "not_found"),
     ("/teams/999/statistics", {}, 404, "not_found"),
+    ("/standings/evolution", {"season": 2019}, 404, "not_found"),
 ])
 
 def test_error_responses_share_one_format(client, path, params, status, code):
@@ -99,3 +100,11 @@ def test_database_down_returns_503(client, monkeypatch):
     response = client.get("/health")
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "database_unavailable"
+
+def test_evolution_follows_the_leader_matchday_by_matchday(client):
+    body = client.get("/standings/evolution", params={"season": 2024}).json()
+    assert body["is_season_closed"] is True and len(body["items"]) == 12
+    leaders = sorted((i["matchday"], i["team"]) for i in body["items"] if i["position"] == 1)
+    assert leaders == [(1, "Alpha"), (2, "Delta"), (3, "Alpha")]
+    final = {i["team"]: i["points"] for i in body["items"] if i["matchday"] == 3}
+    assert final == {"Alpha": 7, "Charlie": 5, "Delta": 4, "Bravo": 0}

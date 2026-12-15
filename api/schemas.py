@@ -117,6 +117,20 @@ class ErrorResponse(BaseModel):
         "message": "Época 2019 não disponível para PL. Disponíveis: 2026, 2025, 2024, 2023",
     }}})
 
+class EvolutionPoint(BaseModel):
+    matchday: int
+    team: str = Field(description="Nome curto da equipa")
+    points: int = Field(description="Pontos acumulados até esta jornada")
+    goal_difference: int = Field(description="Diferença de golos acumulada")
+    position: int = Field(description="Posição na classificação após esta jornada")
+
+class EvolutionOut(BaseModel):
+    competition: str
+    season: int
+    is_season_closed: bool
+    note: str
+    items: list[EvolutionPoint]
+
 NOT_FOUND = {404: {"model": ErrorResponse, "description": "Competição, época ou equipa não encontrada"}}
 INVALID_PARAMS = {422: {"model": ErrorResponse, "description": "Parâmetros inválidos"}}
 LOOKUP_ERRORS = {**NOT_FOUND, **INVALID_PARAMS}
