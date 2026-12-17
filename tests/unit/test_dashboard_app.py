@@ -34,8 +34,8 @@ def test_the_dashboard_renders_with_data_from_the_api(monkeypatch):
     at = AppTest.from_file(str(APP), default_timeout=30).run()
     assert not at.exception
     assert not at.error
-    assert len(at.tabs) == 5
-    assert "Football Analytics" in at.title[0].value
+    assert len(at.tabs) == 4
+    assert "Premier League" in at.title[0].value
 
 def test_the_dashboard_shows_an_error_when_the_api_is_down(monkeypatch):
     def api_down(path, params=None):

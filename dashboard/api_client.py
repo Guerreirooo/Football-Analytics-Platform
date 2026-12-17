@@ -5,7 +5,7 @@ API_URL = os.getenv("API_URL", "http://127.0.0.1:8000").rstrip("/")
 TIMEOUT_SECONDS = 10
 
 class ApiError(Exception):
-    """A API devolveu um erro ou não respondeu."""
+    "A API devolveu um erro ou não respondeu."
 
 def _error_message(response) -> str:
     try:

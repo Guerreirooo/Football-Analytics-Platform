@@ -1,4 +1,4 @@
-"Respostas da API"
+"Respostas da API."
 
 import pandas as pd
 
@@ -15,14 +15,26 @@ EVOLUTION_COLUMNS = {
     "goal_difference": "DG", "position": "Posição",
 }
 
-COMPARISON_LABELS = [
-    "Posição", "Pontos", "Pontos por jogo", "Vitórias", "Empates", "Derrotas",
-    "Golos marcados", "Golos sofridos", "Diferença de golos",
-    "Pontos por jogo (casa)", "Pontos por jogo (fora)",
-]
-
 def season_label(start_year: int) -> str:
     return f"{start_year}/{str(start_year + 1)[-2:]}"
+
+def pt_number(value: float, decimals: int = 2) -> str:
+    return f"{value:.{decimals}f}".replace(".", ",")
+
+def display_value(value) -> str:
+    if value is None:
+        return "—"
+    if isinstance(value, float):
+        return pt_number(value)
+    return str(value)
+
+def signed(value: int) -> str:
+    if value == 0:
+        return "0"
+    return f"{value:+d}".replace("-", "\u2212")
+
+def _count(n: int, singular: str, plural: str) -> str:
+    return f"{n} {singular if n == 1 else plural}"
 
 def standings_table(standings: dict) -> pd.DataFrame:
     df = pd.DataFrame(standings["table"])
@@ -34,11 +46,28 @@ def standings_table(standings: dict) -> pd.DataFrame:
 def team_options(standings: dict) -> dict[int, str]:
     return {row["team_id"]: row["short_name"] or row["team"] for row in standings["table"]}
 
-def goals_chart_data(standings: dict) -> pd.DataFrame:
-    table = standings_table(standings)
-    long = table.melt(id_vars="Equipa", value_vars=["GM", "GS"], var_name="Tipo", value_name="Golos")
-    long["Tipo"] = long["Tipo"].map({"GM": "Marcados", "GS": "Sofridos"})
-    return long
+def zone_class(position: int, total_teams: int) -> str:
+    if position == 1:
+        return "zone-leader"
+    if total_teams >= 16 and position > total_teams - 3:
+        return "zone-bottom"
+    return ""
+
+def league_summary(home: dict) -> dict | None:
+    table = standings_table(home)
+    if table.empty:
+        return None
+    matches = int(table["J"].sum())
+    if matches == 0:
+        return None
+    return {
+        "matches": matches,
+        "home_wins": int(table["V"].sum()),
+        "draws": int(table["E"].sum()),
+        "away_wins": int(table["D"].sum()),
+        "home_goals": float(table["GM"].sum()) / matches,
+        "away_goals": float(table["GS"].sum()) / matches,
+    }
 
 def home_away_table(home: dict, away: dict) -> pd.DataFrame:
     columns = ["Equipa", "Casa", "Fora", "Diferença"]
@@ -57,46 +86,19 @@ def home_away_table(home: dict, away: dict) -> pd.DataFrame:
     df.index.name = "Equipa"
     return df.reset_index()
 
-def home_away_chart_data(table: pd.DataFrame) -> pd.DataFrame:
-    return table.melt(id_vars="Equipa", value_vars=["Casa", "Fora"],
-                      var_name="Local", value_name="Pontos por jogo")
-
-def _team_name(stats: dict) -> str:
+def team_name(stats: dict) -> str:
     team = stats["team"]
     return team["short_name"] or team["name"]
 
-def _format(value) -> str:
-    if value is None:
-        return "—"
-    if isinstance(value, float):
-        return f"{value:.2f}"
-    return str(value)
-
-def comparison_table(stats_a: dict, stats_b: dict) -> pd.DataFrame:
-    def column(stats: dict) -> list[str]:
-        total, home, away = stats["total"], stats["home"], stats["away"]
-        values = [
-            stats["position"], total["points"], total["points_per_game"],
-            total["won"], total["drawn"], total["lost"],
-            total["goals_for"], total["goals_against"], total["goal_difference"],
-            home["points_per_game"] if home else None,
-            away["points_per_game"] if away else None,
-        ]
-        return [_format(value) for value in values]
-
-    return pd.DataFrame(
-        {_team_name(stats_a): column(stats_a), _team_name(stats_b): column(stats_b)},
-        index=COMPARISON_LABELS,
+def team_sentence(stats: dict) -> str:
+    total = stats["total"]
+    position = f"{stats['position']}.º lugar" if stats["position"] else "Sem posição"
+    return (
+        f"{position} com {_count(total['points'], 'ponto', 'pontos')} "
+        f"({pt_number(total['points_per_game'])} por jogo), "
+        f"{_count(total['goals_for'], 'golo marcado', 'golos marcados')} e "
+        f"{_count(total['goals_against'], 'golo sofrido', 'golos sofridos')}."
     )
-
-def comparison_chart_data(stats_a: dict, stats_b: dict) -> pd.DataFrame:
-    rows = []
-    for stats in (stats_a, stats_b):
-        total = stats["total"]
-        for metric, value in (("Pontos", total["points"]), ("Golos marcados", total["goals_for"]),
-                              ("Golos sofridos", total["goals_against"])):
-            rows.append({"Métrica": metric, "Equipa": _team_name(stats), "Valor": value})
-    return pd.DataFrame(rows)
 
 def team_scopes_table(stats: dict) -> pd.DataFrame:
     rows = []
@@ -122,3 +124,24 @@ def top_teams(frame: pd.DataFrame, n: int = 5) -> list[str]:
         return []
     last = frame[frame["Jornada"] == frame["Jornada"].max()].sort_values("Posição")
     return list(last["Equipa"].head(n))
+
+def race_headline(frame: pd.DataFrame, is_closed: bool) -> str:
+    if frame.empty:
+        return "Ainda não há jornadas terminadas."
+    leaders = (
+        frame[frame["Posição"] == 1]
+        .sort_values(["Jornada", "Pontos"], ascending=[True, False])
+        .drop_duplicates("Jornada")
+        .set_index("Jornada")["Equipa"]
+    )
+    last = int(frame["Jornada"].max())
+    team = leaders.loc[last]
+    since = last
+    while (since - 1) in leaders.index and leaders.loc[since - 1] == team:
+        since -= 1
+    points = int(frame[(frame["Jornada"] == last) & (frame["Equipa"] == team)]["Pontos"].iloc[0])
+    start = "desde a primeira jornada" if since == 1 else f"desde a jornada {since}"
+    if is_closed:
+        return f"{team} terminou em 1.º com {_count(points, 'ponto', 'pontos')} e liderou {start}."
+    rounds = _count(last, "jornada", "jornadas")
+    return f"{team} lidera com {_count(points, 'ponto', 'pontos')} após {rounds}, {start}."

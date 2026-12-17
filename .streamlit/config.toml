@@ -1,0 +1,21 @@
+[theme]
+base = "light"
+primaryColor = "#1B4B33"
+backgroundColor = "#F5F7F6"
+secondaryBackgroundColor = "#E8EDEA"
+textColor = "#17222D"
+borderColor = "#D5DBD8"
+baseRadius = "0.25rem"
+showWidgetBorder = true
+font = "'IBM Plex Sans':https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap, sans-serif"
+headingFont = "'Big Shoulders Display':https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&display=swap, sans-serif"
+chartCategoricalColors = ["#1B4B33", "#F2C53D", "#2F62A3", "#C9372C", "#7A5BA6", "#5A6772"]
+dataframeBorderColor = "#D5DBD8"
+dataframeHeaderBackgroundColor = "#E8EDEA"
+dataframeHeaderTextColor = "#17222D"
+
+[client]
+toolbarMode = "viewer"
+
+[browser]
+gatherUsageStats = false

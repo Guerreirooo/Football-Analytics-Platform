@@ -10,6 +10,7 @@ COPY dashboard/requirements.txt dashboard/requirements.txt
 RUN pip install -r dashboard/requirements.txt
 
 COPY dashboard/ dashboard/
+COPY .streamlit/ .streamlit/
 
 RUN useradd --create-home --uid 10001 appuser && chown -R appuser:appuser /app
 USER appuser

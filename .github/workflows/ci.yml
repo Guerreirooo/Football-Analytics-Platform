@@ -104,4 +104,4 @@ jobs:
       - name: Instalar dependências do dashboard
         run: pip install -r dashboard/requirements.txt pytest==9.2.0
       - name: Correr os testes do dashboard
-        run: python -m pytest tests/unit/test_dashboard_client.py tests/unit/test_dashboard_data.py tests/unit/test_dashboard_app.py
+        run: python -m pytest tests/unit/test_dashboard_*.py
