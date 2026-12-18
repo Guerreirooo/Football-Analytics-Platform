@@ -6,7 +6,12 @@ Plataforma de engenharia de dados que recolhe dados de futebol da API football-d
 
 > **In English:** an end-to-end data engineering project. A Python ETL pipeline (extract, transform, validate, load) orchestrated by Apache Airflow ingests football-data.org, loads PostgreSQL with idempotent upserts and a data-quality gate, computes standings and metrics with SQL views, and serves them through a FastAPI REST API and a Streamlit dashboard. Dockerized, tested (unit and integration) and built by GitHub Actions.
 
-![Dashboard](docs/images/Dashboard1.png)(docs/images/Dashboard2.png)(docs/images/Dashboard3.png)
+![Dashboard: classificação e corrida pela liderança](docs/images/Dashboard1.png)
+
+<p>
+  <img src="docs/images/Dashboard2.png" alt="Dashboard: ataque e defesa" width="49%">
+  <img src="docs/images/Dashboard3.png" alt="Dashboard: comparação de equipas" width="49%">
+</p>
 
 ## Arquitetura
 
@@ -47,7 +52,7 @@ Detalhes, diagrama de implantação e decisões de engenharia: [docs/architectur
 - **Reconciliação:** a classificação calculada compara-se com a oficial da API (valores e posições) nas épocas fechadas.
 - **Orquestração:** DAG do Airflow com 5 tarefas, retentativas só onde fazem sentido, limites de tempo, execução diária e reexecução segura ([docs/airflow.md](docs/airflow.md)).
 - **API REST** com validação, paginação, formato único de erros e documentação OpenAPI.
-- **Dashboard:** classificação, golos, casa e fora, estatísticas e comparação de equipas e evolução ao longo da época.
+- **Dashboard:** a corrida pela classificação jornada a jornada, tabela com emblemas, ataque e defesa, casa e fora, estatísticas e comparação de equipas.
 
 | Airflow | API |
 |---|---|
@@ -156,6 +161,8 @@ football-analytics-platform/
 ├── tests/            unitários e de integração
 ├── docs/             arquitetura, modelo de dados, métricas, API, Airflow, Docker, testes
 ├── .github/workflows/ CI
+├── scripts/          teste da API
+├── .streamlit/       tema do dashboard
 ├── Dockerfile        imagem da aplicação (API e pipeline)
 └── docker-compose.yml
 ```
