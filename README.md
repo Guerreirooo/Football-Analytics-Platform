@@ -9,7 +9,7 @@ Plataforma de engenharia de dados que recolhe dados de futebol da API football-d
 ![Dashboard: classificação e corrida pela liderança](docs/images/Dashboard1.png)
 
 <p>
-  <img src="docs/images/Dashboard2.png" alt="Dashboard: ataque e defesa" width="49%">
+  <img src="docs/images/Dashboard2.png" alt="Dashboard: corrida pela classificação" width="49%">
   <img src="docs/images/Dashboard3.png" alt="Dashboard: comparação de equipas" width="49%">
 </p>
 
